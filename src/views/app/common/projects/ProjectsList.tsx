@@ -33,6 +33,7 @@ import { unwrapData } from '@/utils/serviceHelper';
 import CatalogueBanner from '@/views/app/common/categories/CatalogueBanner';
 import useResponsive from '@/utils/hooks/useResponsive';
 import { serverProjectSort } from '@/utils/projectListSort';
+import { projectProgress } from '@/utils/projectOrderGroups';
 
 injectReducer('projects', reducer);
 
@@ -92,13 +93,7 @@ const statusLabelStyles: Record<string, { label: string; color: string }> = {
 const statusOrder: Record<string, number> = { pending: 0, pending_paid: 1, waiting: 2, sav: 3, fulfilled: 4, canceled: 5, unpaid: 6 };
 const priorityOrder: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
-function getProjectProgress(project: Project): number {
-  const cl = project.checklistItems ?? [];
-  if (cl.length > 0) return Math.round((cl.filter((i) => i.done).length / cl.length) * 100);
-  const tasks = project.tasks ?? [];
-  if (tasks.length > 0) return Math.round((tasks.filter((t) => t.state === 'fulfilled').length / tasks.length) * 100);
-  return 0;
-}
+const getProjectProgress = projectProgress;
 
 /* ═══════════════════════════════════════════════════════════ */
 /*  KANBAN BOARD COMPONENT                                    */

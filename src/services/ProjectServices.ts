@@ -1108,6 +1108,45 @@ export async function apiGetProjectOrderInvoices(projectDocumentId: string): Pro
     }
 }
 
+/**
+ * Factures de commande des projets listés (regroupement par commande dans la
+ * liste, utils/projectOrderGroups.ts). Ne lève jamais : [] si le rôle ne lit
+ * pas les factures (producteur) — la liste reste alors à plat.
+ */
+export async function apiGetOrderInvoicesForProjects(projectDocumentIds: string[]): Promise<import('@/utils/projectOrderGroups').OrderInvoiceForGroups[]> {
+    if (projectDocumentIds.length === 0) return []
+    const query = `
+    query GetOrderInvoicesForProjects($ids: [ID]) {
+        invoices(filters: { orderItems: { project: { documentId: { in: $ids } } } }, pagination: {limit: 200}) {
+            documentId
+            name
+            amount
+            totalAmount
+            paymentState
+            paymentMethod
+            state
+            orderItems (pagination: {limit: 100}) {
+                documentId
+                price
+                sizeAndColorSelections
+                product { name }
+                project { documentId }
+            }
+        }
+    }
+  `
+    try {
+        const { invoices } = await unwrapData<{ invoices: import('@/utils/projectOrderGroups').OrderInvoiceForGroups[] | null }>(ApiService.fetchData({
+            url: API_GRAPHQL_URL,
+            method: 'post',
+            data: { query, variables: { ids: projectDocumentIds } }
+        }))
+        return Array.isArray(invoices) ? invoices : []
+    } catch {
+        return []
+    }
+}
+
 // Écriture des réponses (client) ; l'admin y joint `images` quand il remplace un fichier.
 export async function apiUpdateProjectFileReviews(
     documentId: string,

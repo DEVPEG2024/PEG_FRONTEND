@@ -6,6 +6,9 @@ import { RootState, useAppSelector } from '@/store';
 import { hasRole } from '@/utils/permissions';
 import { ADMIN, SUPER_ADMIN } from '@/constants/roles.constant';
 import { pegBackendFetch } from '@/services/PegBackendClient';
+import { apiGetOrderInvoicesForProjects } from '@/services/ProjectServices';
+import { groupProjectsByOrder, orderInvoiceByProject, type OrderInvoiceForGroups } from '@/utils/projectOrderGroups';
+import OrderGroupCard from './OrderGroupCard';
 
 const statusSections = [
   { key: 'pending',   label: 'En cours',         color: '#6b9eff', bg: 'rgba(47,111,237,0.15)',  border: 'rgba(47,111,237,0.35)' },
@@ -27,6 +30,20 @@ const ProjectListContent = ({
   const { user } = useAppSelector((state: RootState) => state.auth.user);
   const isAdmin = hasRole(user, [SUPER_ADMIN, ADMIN]);
   const [viewsMap, setViewsMap] = useState<Record<string, string>>({});
+  // Factures de commande des projets affichés : regroupement par commande
+  const [orderInvoices, setOrderInvoices] = useState<OrderInvoiceForGroups[]>([]);
+  const projectIdsKey = projects.map((p) => p.documentId).join(',');
+  useEffect(() => {
+    let cancelled = false;
+    const ids = projectIdsKey ? projectIdsKey.split(',') : [];
+    apiGetOrderInvoicesForProjects(ids).then((invoices) => {
+      if (!cancelled) setOrderInvoices(invoices);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectIdsKey]);
+  const invoiceByProject = useMemo(() => orderInvoiceByProject(orderInvoices), [orderInvoices]);
 
   useEffect(() => {
     if (!isAdmin || projects.length === 0) return;
@@ -110,14 +127,28 @@ const ProjectListContent = ({
               className="grid gap-4"
               style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 440px), 1fr))' }}
             >
-              {sectionProjects.map((project) => (
-                <ProjectItem
-                  key={project.documentId}
-                  project={project}
-                  handleDeleteProject={handleDeleteProject}
-                  customerLastSeen={viewsMap[project.documentId]}
-                />
-              ))}
+              {groupProjectsByOrder(sectionProjects, invoiceByProject).map((entry) =>
+                entry.kind === 'order' ? (
+                  <OrderGroupCard
+                    key={`order-${entry.key}`}
+                    invoice={entry.invoice}
+                    projects={entry.projects}
+                    articles={entry.articles}
+                    articleCount={entry.articleCount}
+                    progress={entry.progress}
+                    showCustomer={isAdmin}
+                    handleDeleteProject={handleDeleteProject}
+                    viewsMap={viewsMap}
+                  />
+                ) : (
+                  <ProjectItem
+                    key={entry.project.documentId}
+                    project={entry.project}
+                    handleDeleteProject={handleDeleteProject}
+                    customerLastSeen={viewsMap[entry.project.documentId]}
+                  />
+                )
+              )}
             </div>
           </div>
         );
