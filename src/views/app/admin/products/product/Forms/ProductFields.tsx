@@ -22,6 +22,7 @@ import { sameName } from '@/utils/nameMatch';
 import { BAT_ACCEPT, BAT_FORMATS_LABEL, isAcceptedBatFile } from '@/utils/batFiles';
 import ProductBadgesEditor from './ProductBadgesEditor';
 import type { ProductBadge } from '@/utils/productBadges';
+import { packTiersMismatch } from '@/utils/packPricing';
 
 type Options = {
   label: string;
@@ -430,9 +431,38 @@ const ProductFields = (props: ProductFieldsProps) => {
           {watch('pricingMode') === 'm2'
             ? 'Le client saisit les dimensions (largeur × hauteur) et le prix est calculé au m²'
             : watch('pricingMode') === 'packs'
-            ? 'Le client choisira parmi les packs disponibles (boutons de sélection)'
-            : 'Le prix s\'adapte automatiquement selon la quantité commandée'}
+            ? 'Lots fixes (ex. cartes par 100, 500, 1 000) : le client choisit UN lot, sans saisir de quantité. Chaque prix est celui du lot entier.'
+            : 'Le client choisit sa quantité (par taille) ; le prix à la pièce baisse selon la quantité commandée'}
         </p>
+        {/* Garde-fou : prix à la pièce saisis en mode « Packs » (Pack adultes ESDL, 02/12/2026) */}
+        {watch('pricingMode') === 'packs' && (() => {
+          const mismatch = packTiersMismatch(watch('priceTiers'));
+          if (!mismatch) return null;
+          return (
+            <div role="alert" style={{
+              display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap',
+              background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.35)',
+              borderRadius: '10px', padding: '10px 12px', marginBottom: '12px',
+            }}>
+              <p style={{ margin: 0, color: '#fcd34d', fontSize: '12px', lineHeight: 1.5, flex: '1 1 260px' }}>
+                <strong>Ces paliers ressemblent à des prix à la pièce</strong> : {mismatch}. En mode Packs, le client ne
+                choisit ni sa quantité ni la répartition par taille. Pour un pack par personne (maillot, pack Noël…),
+                choisissez « Prix dégressifs ».
+              </p>
+              <button
+                type="button"
+                onClick={() => setValue('pricingMode', 'tiers', { shouldDirty: true })}
+                style={{
+                  padding: '7px 12px', borderRadius: '8px', border: '1px solid rgba(47,111,237,0.45)',
+                  background: 'rgba(47,111,237,0.18)', color: '#7eb3ff', fontSize: '12px', fontWeight: 700,
+                  cursor: 'pointer', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap',
+                }}
+              >
+                Passer en prix dégressifs
+              </button>
+            </div>
+          );
+        })()}
         {/* m² pricing fields */}
         {watch('pricingMode') === 'm2' && (
           <div className="peg-stack-mobile" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '12px' }}>
