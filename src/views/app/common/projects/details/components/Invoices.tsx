@@ -37,6 +37,7 @@ import { CreateInvoiceRequest } from '@/services/InvoicesServices';
 import { isNumberedInvoice } from '@/utils/invoiceHelpers';
 import { draftLinesForProject } from '@/utils/invoiceLines';
 import { apiGetProjectQuote } from '@/services/QuoteServices';
+import { sharedOrderArticleCount } from '@/utils/projectInvoices';
 
 const Invoices = () => {
   const { user }: { user: User } = useAppSelector(
@@ -239,8 +240,10 @@ const Invoices = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {invoices.length > 0 ? (
               invoices.map((invoice: Invoice, index: number) => {
-                const isPaid = invoice.paymentState === 'fulfilled';
+                const isPaid = invoice.paymentState === 'fulfilled' || invoice.paymentState === 'transfer_received';
                 const isCanceled = invoice.state === 'canceled';
+                // Facture d'une commande de plusieurs articles : son total n'est pas celui du projet
+                const sharedArticles = sharedOrderArticleCount(invoice);
                 const stateLabel = stateData.find(({ value }) => value === invoice.state)?.label ?? 'Indéterminé';
                 return (
                   <div
@@ -254,13 +257,20 @@ const Invoices = () => {
                     }}
                   >
                     {/* Left info */}
-                    <div className="peg-scroll-x" style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
-                      <span style={{ color: 'rgba(255,255,255,0.25)', fontSize: '11px', flexShrink: 0 }}>#{index + 1}</span>
-                      <span style={{ color: 'rgba(255,255,255,0.85)', fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {invoice.name}
-                      </span>
-                      <span style={{ color: 'rgba(255,255,255,0.55)', fontSize: '11px', flexShrink: 0 }}>{stateLabel}</span>
-                      <span style={{ color: 'rgba(255,255,255,0.25)', fontSize: '11px', flexShrink: 0 }}>{dayjs(invoice.date).format('DD/MM/YYYY')}</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: 0 }}>
+                      <div className="peg-scroll-x" style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                        <span style={{ color: 'rgba(255,255,255,0.25)', fontSize: '11px', flexShrink: 0 }}>#{index + 1}</span>
+                        <span style={{ color: 'rgba(255,255,255,0.85)', fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {invoice.name}
+                        </span>
+                        <span style={{ color: 'rgba(255,255,255,0.55)', fontSize: '11px', flexShrink: 0 }}>{stateLabel}</span>
+                        <span style={{ color: 'rgba(255,255,255,0.25)', fontSize: '11px', flexShrink: 0 }}>{dayjs(invoice.date).format('DD/MM/YYYY')}</span>
+                      </div>
+                      {sharedArticles && (
+                        <span style={{ color: 'rgba(160,185,220,0.75)', fontSize: '11.5px', lineHeight: 1.4 }}>
+                          Facture de la commande · {sharedArticles} articles — ce projet : {pv.fmt(Number(project?.price) || 0)}
+                        </span>
+                      )}
                     </div>
 
                     {/* Right: amount + actions */}

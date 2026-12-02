@@ -10,7 +10,7 @@ import { getProjectBat, isBatAwaitingClient, showsBatTab, showsModificationsTab 
 const QuickFilterTab = () => {
   const dispatch = useAppDispatch();
 
-  const { selectedTab, project, comments } = useAppSelector(
+  const { selectedTab, project, comments, invoices } = useAppSelector(
     (state) => state.projectDetails.data
   );
   const { user }: { user: User } = useRootAppSelector(
@@ -60,7 +60,8 @@ const QuickFilterTab = () => {
       // Pastille pour l'admin : une demande attend sa nouvelle version
       case 'Modifications': return hasRole(user, [SUPER_ADMIN, ADMIN]) ? 1 : undefined;
       case 'Devis': return project?.devis?.length;
-      case 'Factures': return project?.invoices?.length;
+      // Factures affichées (dont celle de la commande, retrouvée par l'article)
+      case 'Factures': return invoices?.length;
       case 'SAV': {
         const savTickets = (project as any)?.savTickets ?? [];
         const openCount = savTickets.filter((t: any) => t.status === 'open').length;

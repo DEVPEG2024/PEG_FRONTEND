@@ -4,12 +4,14 @@ import {
   apiGetProjectById,
   apiGetProjectBat,
   apiGetProjectFileReviews,
+  apiGetProjectOrderInvoices,
   DeleteProjectResponse,
   apiDeleteProject,
   apiUpdateProject,
 } from '@/services/ProjectServices';
 import { Invoice } from '@/@types/invoice';
 import { unwrapData } from '@/utils/serviceHelper';
+import { mergeProjectInvoices } from '@/utils/projectInvoices';
 import {
   apiCreateTask,
   apiDeleteTask,
@@ -40,7 +42,10 @@ export type ProjectDetailsState = {
   // L'initialState non chargé est posé via un cast localisé (voir initialState).
   project: Project;
   tasks: Task[];
+  /** Factures affichées : directes + facture de la commande (utils/projectInvoices) */
   invoices: Invoice[];
+  /** Factures de la commande du projet, retrouvées par son article */
+  orderInvoices: Invoice[];
   comments: Comment[];
   selectedTask: Task | null;
   selectedProjectInvoice: Invoice | null;
@@ -58,21 +63,23 @@ export type ProjectDetailsState = {
 // TODO: Voir pour crypter les données envoyées depuis backend et decrypter côté front
 export const getProjectById = createAsyncThunk(
   SLICE_NAME + '/getProjectById',
-  async (documentId: string): Promise<{ project: Project }> => {
+  async (documentId: string): Promise<{ project: Project; orderInvoices: Invoice[] }> => {
     // BAT du projet lu à part : sans ces champs côté Strapi, il reste absent
     // et le projet se charge comme avant (utils/projectBat.ts).
-    const [{ project }, bat, fileReviews] = await Promise.all([
+    const [{ project }, bat, fileReviews, orderInvoices] = await Promise.all([
       unwrapData(apiGetProjectById(documentId)),
       apiGetProjectBat(documentId),
       apiGetProjectFileReviews(documentId),
+      apiGetProjectOrderInvoices(documentId),
     ]);
-    if (!project) return { project };
+    if (!project) return { project, orderInvoices };
     return {
       project: {
         ...project,
         ...(bat ? (bat as Partial<Project>) : {}),
         ...(fileReviews !== undefined ? { fileReviews } : {}),
       },
+      orderInvoices,
     };
   }
 );
@@ -318,6 +325,7 @@ export const deleteDevis = createAsyncThunk(
 
 const initialState: ProjectDetailsState = {
   invoices: [],
+  orderInvoices: [],
   tasks: [],
   comments: [],
   // Aucun projet chargé au démarrage ; peuplé par getProjectById. Cast localisé pour conserver le type Project côté consommateurs.
@@ -409,7 +417,8 @@ const projectListSlice = createSlice({
       // TS2589 (limite compilateur Immer/WritableDraft) — runtime correct
       state.project = action.payload.project as any;
       state.tasks = action.payload.project.tasks as any;
-      state.invoices = action.payload.project.invoices as any;
+      state.orderInvoices = action.payload.orderInvoices as any;
+      state.invoices = mergeProjectInvoices(action.payload.project.invoices, action.payload.orderInvoices) as any;
       state.comments = action.payload.project.comments as any;
       state.loading = false;
     });
@@ -504,7 +513,7 @@ const projectListSlice = createSlice({
       state.loading = false;
       // TS2589 (limite compilateur Immer/WritableDraft) — runtime correct
       state.project = keepProjectBat(action.payload, state.project);
-      state.invoices = action.payload.invoices as any;
+      state.invoices = mergeProjectInvoices(action.payload.invoices, state.orderInvoices as unknown as Invoice[]) as any;
     });
     builder.addCase(addInvoice.rejected, (state) => {
       state.loading = false;
@@ -517,7 +526,10 @@ const projectListSlice = createSlice({
       state.loading = false;
       // TS2589 (limite compilateur Immer/WritableDraft) — runtime correct
       state.project = keepProjectBat(action.payload.project, state.project);
-      state.invoices = action.payload.project.invoices as any;
+      // Facture supprimée : retirée aussi de celles de la commande
+      const deletedId = action.meta.arg.invoiceDocumentId;
+      state.orderInvoices = (state.orderInvoices as unknown as Invoice[]).filter((inv) => inv.documentId !== deletedId) as any;
+      state.invoices = mergeProjectInvoices(action.payload.project.invoices, state.orderInvoices as unknown as Invoice[]) as any;
     });
     builder.addCase(deleteProjectInvoice.rejected, (state) => {
       state.loading = false;
@@ -533,6 +545,9 @@ const projectListSlice = createSlice({
         invoice.documentId === action.payload.documentId
           ? action.payload
           : invoice
+      ) as any;
+      state.orderInvoices = (state.orderInvoices as unknown as Invoice[]).map((invoice) =>
+        invoice.documentId === action.payload.documentId ? action.payload : invoice
       ) as any;
       state.editProjectInvoiceDialog = false;
       state.selectedProjectInvoice = null;

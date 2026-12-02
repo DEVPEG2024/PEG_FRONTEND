@@ -1032,6 +1032,72 @@ export async function apiGetProjectFileReviews(documentId: string): Promise<File
     }
 }
 
+/**
+ * Facture de la commande d'un projet, retrouvée par son article : une commande
+ * = une facture (`invoice.orderItems`) et un projet par article, mais
+ * `invoice.project` ne désigne qu'UN projet — les autres ne la voyaient pas
+ * (commande ESDL FAC-0030, 02/12/2026). Même sélection que `invoices` de
+ * apiGetProjectById. Ne lève jamais : [] si le rôle ne lit pas les factures.
+ */
+export async function apiGetProjectOrderInvoices(projectDocumentId: string): Promise<import('@/@types/invoice').Invoice[]> {
+    const query = `
+    query GetProjectOrderInvoices($documentId: ID!) {
+        invoices(filters: { orderItems: { project: { documentId: { eq: $documentId } } } }, pagination: {limit: 20}, sort: "createdAt:asc") {
+
+            documentId
+            createdAt
+            name
+            date
+            state
+            dueDate
+            paymentState
+            paymentMethod
+            amount
+            vatAmount
+            totalAmount
+            customer {
+                documentId
+                name
+                companyInformations {
+                    email
+                    phoneNumber
+                    siretNumber
+                    vatNumber
+                    zipCode
+                    city
+                    country
+                    address
+                }
+            }
+            orderItems (pagination: {limit: 100}){
+                documentId
+                price
+                product {
+                    documentId
+                    name
+                }
+                sizeAndColorSelections
+            }
+            file {
+                documentId
+                url
+                name
+            }
+                    }
+    }
+  `
+    try {
+        const { invoices } = await unwrapData<{ invoices: import('@/@types/invoice').Invoice[] | null }>(ApiService.fetchData({
+            url: API_GRAPHQL_URL,
+            method: 'post',
+            data: { query, variables: { documentId: projectDocumentId } }
+        }))
+        return Array.isArray(invoices) ? invoices : []
+    } catch {
+        return []
+    }
+}
+
 // Écriture des réponses (client) ; l'admin y joint `images` quand il remplace un fichier.
 export async function apiUpdateProjectFileReviews(
     documentId: string,
