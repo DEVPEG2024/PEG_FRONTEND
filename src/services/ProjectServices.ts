@@ -5,6 +5,7 @@ import { ApiResponse, PageInfo, PaginationRequest, unwrapData } from '@/utils/se
 import { API_GRAPHQL_URL } from '@/configs/api.config'
 import { BatStatus, ProjectBatFields } from '@/utils/projectBat'
 import { FileReviews, readFileReviews } from '@/utils/fileReviews'
+import { STABLE_TIEBREAK } from '@/utils/projectListSort'
 
 // update project
 export async function apiUpdateProject(project: Partial<Project>): Promise<AxiosResponse<ApiResponse<{updateProject: Project}>>> {
@@ -453,6 +454,8 @@ export type GetProjectsRequest = {
     pagination: PaginationRequest;
     searchTerm: string;
     statusFilter?: string;
+    /** Tri serveur (utils/projectListSort) ; défaut : plus récents d'abord, ordre stable */
+    sort?: string[];
   };
 
 export type GetProjectsResponse = {
@@ -462,13 +465,13 @@ export type GetProjectsResponse = {
 
 export async function apiGetProjects(data: GetProjectsRequest = {pagination: {page: 1, pageSize: 1000}, searchTerm: ''}): Promise<AxiosResponse<ApiResponse<{projects_connection: GetProjectsResponse}>>> {
     const query = `
-    query getProjects($searchTerm: String, $pagination: PaginationArg, $statusFilter: String) {
+    query getProjects($searchTerm: String, $pagination: PaginationArg, $statusFilter: String, $sort: [String]) {
         projects_connection(filters: {
             and: [
                 {name: {containsi: $searchTerm}},
                 {state: {eq: $statusFilter}}
             ]
-        }, pagination: $pagination) {
+        }, pagination: $pagination, sort: $sort) {
             nodes {
                 documentId
                 customer {
@@ -525,6 +528,7 @@ export async function apiGetProjects(data: GetProjectsRequest = {pagination: {pa
     searchTerm: data.searchTerm,
     pagination: data.pagination,
     statusFilter: data.statusFilter || undefined,
+    sort: data.sort ?? STABLE_TIEBREAK,
   }
     return ApiService.fetchData<ApiResponse<{projects_connection: GetProjectsResponse}>>({
         url: API_GRAPHQL_URL,
@@ -542,11 +546,13 @@ export type GetCustomerProjectsRequest = {
     pagination: PaginationRequest;
     searchTerm: string;
     statusFilter?: string;
+    /** Tri serveur (utils/projectListSort) ; défaut : plus récents d'abord, ordre stable */
+    sort?: string[];
   };
 
 export async function apiGetCustomerProjects(data: GetCustomerProjectsRequest = {customerDocumentId: '', pagination: {page: 1, pageSize: 1000}, searchTerm: ''}): Promise<AxiosResponse<ApiResponse<{projects_connection: GetProjectsResponse}>>> {
     const query = `
-    query getCustomerProjects($customerDocumentId: ID!, $searchTerm: String, $pagination: PaginationArg, $statusFilter: String) {
+    query getCustomerProjects($customerDocumentId: ID!, $searchTerm: String, $pagination: PaginationArg, $statusFilter: String, $sort: [String]) {
         projects_connection (filters: {
             and: [
             {
@@ -561,7 +567,7 @@ export async function apiGetCustomerProjects(data: GetCustomerProjectsRequest = 
                 state: {eq: $statusFilter}
             }
             ]
-            }, pagination: $pagination){
+            }, pagination: $pagination, sort: $sort){
             nodes {
                 documentId
                 customer {
@@ -623,6 +629,7 @@ export async function apiGetCustomerProjects(data: GetCustomerProjectsRequest = 
     searchTerm: data.searchTerm,
     pagination: data.pagination,
     statusFilter: data.statusFilter || undefined,
+    sort: data.sort ?? STABLE_TIEBREAK,
   }
     return ApiService.fetchData<ApiResponse<{projects_connection: GetProjectsResponse}>>({
         url: API_GRAPHQL_URL,
@@ -640,11 +647,13 @@ export type GetProducerProjectsRequest = {
     pagination: PaginationRequest;
     searchTerm: string;
     statusFilter?: string;
+    /** Tri serveur (utils/projectListSort) ; défaut : plus récents d'abord, ordre stable */
+    sort?: string[];
   };
 
 export async function apiGetProducerProjects(data: GetProducerProjectsRequest = {producerDocumentId: '', pagination: {page: 1, pageSize: 1000}, searchTerm: ''}): Promise<AxiosResponse<ApiResponse<{projects_connection: GetProjectsResponse}>>> {
     const query = `
-    query getProducerProjects($producerDocumentId: ID!, $searchTerm: String, $pagination: PaginationArg, $statusFilter: String) {
+    query getProducerProjects($producerDocumentId: ID!, $searchTerm: String, $pagination: PaginationArg, $statusFilter: String, $sort: [String]) {
         projects_connection (filters: {
             and: [
             {
@@ -659,7 +668,7 @@ export async function apiGetProducerProjects(data: GetProducerProjectsRequest = 
                 state: {eq: $statusFilter}
             }
             ]
-            }, pagination: $pagination){
+            }, pagination: $pagination, sort: $sort){
             nodes {
                 documentId
                 customer {
@@ -715,6 +724,7 @@ export async function apiGetProducerProjects(data: GetProducerProjectsRequest = 
     searchTerm: data.searchTerm,
     pagination: data.pagination,
     statusFilter: data.statusFilter || undefined,
+    sort: data.sort ?? STABLE_TIEBREAK,
   }
     return ApiService.fetchData<ApiResponse<{projects_connection: GetProjectsResponse}>>({
         url: API_GRAPHQL_URL,

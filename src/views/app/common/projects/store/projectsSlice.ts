@@ -38,6 +38,8 @@ export type GetProjectsRequest = {
   pagination: PaginationRequest;
   searchTerm: string;
   statusFilter?: string;
+  /** Tri serveur (utils/projectListSort) */
+  sort?: string[];
 };
 
 export const getProjects = createAsyncThunk(

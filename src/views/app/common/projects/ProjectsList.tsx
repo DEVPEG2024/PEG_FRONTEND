@@ -32,6 +32,7 @@ import {
 import { unwrapData } from '@/utils/serviceHelper';
 import CatalogueBanner from '@/views/app/common/categories/CatalogueBanner';
 import useResponsive from '@/utils/hooks/useResponsive';
+import { serverProjectSort } from '@/utils/projectListSort';
 
 injectReducer('projects', reducer);
 
@@ -50,6 +51,8 @@ const pageSelections: PageSelection[] = [
 
 type SortOption = { value: string; label: string };
 const sortOptions: SortOption[] = [
+  // Par défaut : une nouvelle commande (un projet par article) apparaît en entier en tête
+  { value: 'createdAt_desc', label: 'Plus récents' },
   { value: 'endDate_asc',    label: 'Échéance (proche)' },
   { value: 'endDate_desc',   label: 'Échéance (loin)' },
   { value: 'progress_desc',  label: 'Progression ↓' },
@@ -285,7 +288,7 @@ const ProjectsList = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [customersSelected, setCustomersSelected] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<string>('endDate_asc');
+  const [sortBy, setSortBy] = useState<string>('createdAt_desc');
   const [viewMode, setViewMode] = useState<'cards' | 'table' | 'kanban'>('cards');
   const [tableSort, setTableSort] = useState<{ key: string; dir: 'asc' | 'desc' }>({ key: '', dir: 'asc' });
   const dispatch = useAppDispatch();
@@ -356,14 +359,21 @@ const ProjectsList = () => {
       .values()
   );
 
+  // Tri serveur = tri affiché : sans lui, la page 1 recevait 30 projets au
+  // hasard et des projets d'une même commande partaient en page 2.
+  const tableSorted = viewMode === 'table' && tableSort.key !== '';
+  const serverSortField = tableSorted ? tableSort.key : sortBy.split('_')[0];
+  const serverSortDir = tableSorted ? tableSort.dir : sortBy.split('_')[1];
+
   useEffect(() => {
     dispatch(getProjects({
       user,
       pagination: { page: currentPage, pageSize: statusFilter === 'unpaid' ? 1000 : pageSize },
       searchTerm,
       statusFilter: statusFilter === 'all' ? undefined : statusFilter === 'unpaid' ? 'fulfilled' : statusFilter,
+      sort: serverProjectSort(serverSortField, serverSortDir),
     }));
-  }, [dispatch, user, currentPage, pageSize, searchTerm, statusFilter]);
+  }, [dispatch, user, currentPage, pageSize, searchTerm, statusFilter, serverSortField, serverSortDir]);
 
   const handleSearch = (value: string) => {
     setSearchTerm(value);
@@ -426,6 +436,7 @@ const ProjectsList = () => {
         case 'commission':
           cmp = (a.producerPrice ?? 0) - (b.producerPrice ?? 0);
           break;
+        // 'createdAt' : ordre du serveur conservé (tri stable, utils/projectListSort)
       }
       return dir === 'desc' ? -cmp : cmp;
     });
